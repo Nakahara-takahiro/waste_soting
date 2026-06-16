@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ゴミ分別チャレンジ！</title>
+    <!-- Google Fonts の読み込み -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kosugi+Maru&family=Noto+Sans+JP:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        /* --- リセット & 基本定義 --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Kosugi Maru', 'Noto Sans JP', sans-serif;
+            background-color: #2f3640;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #2f3542;
+            overflow: hidden;
+        }
+
+        /* --- ゲームコンテナ (1024x768 固定) --- */
+        #game-container {
+            width: 1024px;
+            height: 768px;
+            background: linear-gradient(to bottom, #87CEEB 0%, #e0f7fa 60%, #fff9db 100%);
+            border-radius: 24px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 下部背景デコレーション（街並みと芝生） */
+        .bottom-bg {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 140px;
+            background: #2ed573;
+            border-top: 10px solid #26af5f;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .town-silhouette {
+            position: absolute;
+            bottom: 140px;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><path d='M0,20 L0,10 L5,10 L5,8 L10,8 L10,13 L15,13 L15,5 L22,5 L22,12 L27,12 L27,9 L35,9 L35,15 L40,15 L40,7 L48,7 L48,12 L55,12 L55,4 L62,4 L62,11 L68,11 L68,8 L75,8 L75,14 L82,14 L82,6 L90,6 L90,12 L95,12 L95,8 L100,8 L100,20 Z' fill='%2310ac84' opacity='0.4'/></svg>");
+            background-size: 200px 60px;
+            background-repeat: repeat-x;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* --- 共通画面スタイル --- */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* --- タイトル（開始）画面 --- */
+        #start-screen {
+            background: linear-gradient(135deg, #74b9ff 0%, #a29bfe 100%);
+            color: white;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .game-title {
+            font-size: 64px;
+            font-weight: 900;
+            text-shadow: 0 6px 0 #4834d4, 0 12px 20px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            animation: titleFloat 3s ease-in-out infinite;
+        }
+
+        @keyframes titleFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .rule-box {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 24px 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            max-width: 600px;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        .rule-box h3 {
+            font-size: 24px;
+            margin-bottom: 12px;
+            border-bottom: 2px solid rgba(255,255,255,0.4);
+            padding-bottom: 6px;
+        }
+
+        .rule-box p {
+            font-size: 18px;
+            line-height: 1.6;
+            text-align: left;
+        }
+
+        .difficulty-container {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .diff-btn {
+            padding: 16px 32px;
+            font-size: 22px;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.2), 0 10px 20px rgba(0,0,0,0.15);
+            font-family: inherit;
+        }
+
+        .diff-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2), 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        .diff-btn.easy {
+            background-color: #2ecc71;
+            color: white;
+            border: 3px solid #27ae60;
+        }
+        .diff-btn.easy.selected {
+            background-color: #27ae60;
+            box-shadow: 0 0 0 6px rgba(46, 204, 113, 0.4);
+        }
+
+        .diff-btn.normal {
+            background-color: #f1c40f;
+            color: white;
+            border: 3px solid #f39c12;
+        }
+        .diff-btn.normal.selected {
+            background-color: #f39c12;
+            box-shadow: 0 0 0 6px rgba(241, 196, 15, 0.4);
+        }
+
+        .diff-btn.hard {
+            background-color: #e74c3c;
+            color: white;
+            border: 3px solid #c0392b;
+        }
+        .diff-btn.hard.selected {
+            background-color: #c0392b;
+            box-shadow: 0 0 0 6px rgba(231, 76, 60, 0.4);
+        }
+
+        .start-btn {
+            padding: 20px 60px;
+            font-size: 32px;
+            font-weight: 900;
+            background-color: #ff7f50;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 8px 0 #d35400, 0 15px 30px rgba(0,0,0,0.2);
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 10px 0 #d35400, 0 20px 30px rgba(0,0,0,0.2);
+        }
+
+        .start-btn:active {
+            transform: translateY(6px) scale(0.98);
+            box-shadow: 0 2px 0 #d35400, 0 6px 15px rgba(0,0,0,0.2);
+        }
+
+        /* --- ゲーム本編画面 --- */
+        #game-screen {
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            z-index: 2;
+        }
+
+        #game-screen.active {
+            display: flex;
+        }
+
+        /* ヘッダーエリア */
+        .game-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 15px 30px;
+            border-radius: 16px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+            z-index: 10;
+        }
+
+        .header-info {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .info-label {
+            font-size: 22px;
+            font-weight: bold;
+            color: #2f3542;
+            background: #f1f2f6;
+            padding: 8px 20px;
+            border-radius: 10px;
+            border: 2px solid #ced6e0;
+        }
+
+        .info-label span {
+            font-size: 28px;
+            color: #ff4757;
+            font-weight: 900;
+            margin-left: 6px;
+        }
+
+        .combo-counter {
+            font-size: 24px;
+            font-weight: 900;
+            color: #ffa502;
+            text-shadow: 1px 1px 0 #fff, -1px -1px 0 #fff;
+            animation: pulse 1s infinite alternate;
+            display: none;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+
+        .game-title-small {
+            font-size: 24px;
+            font-weight: bold;
+            color: #74b9ff;
+            text-shadow: 1px 1px 0 #fff;
+        }
+
+        /* ゴミアイテムエリア (中央部) */
+        #trash-area {
+            flex-grow: 1;
+            width: 100%;
+            position: relative;
+            margin: 20px 0;
+            z-index: 5;
+        }
+
+        /* ゴミアイテム */
+        .trash-item {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 4px solid #dfe6e9;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            cursor: grab;
+            position: absolute;
+            z-index: 10;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+            transform-origin: center center;
+            animation: spawnIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes spawnIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .trash-item.dragging {
+            cursor: grabbing;
+            opacity: 0.85;
+            transform: scale(1.15);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.24);
+            border-color: #74b9ff;
+            z-index: 100;
+            /* ドラッグ中に下の要素との当たり判定（elementFromPoint）を阻害しないための重要設定 */
+            pointer-events: none;
+        }
+
+        .trash-item.returning {
+            transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+            pointer-events: none;
+        }
+
+        /* ゴミ箱エリア (下部) */
+        #bins-area {
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            padding-bottom: 20px;
+            z-index: 6;
+        }
+
+        .trash-bin {
+            width: 180px;
+            height: 230px;
+            border-radius: 20px;
+            border: 4px solid;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 15px;
+            color: white;
+            font-weight: 900;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            position: relative;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            cursor: default;
+        }
+
+        /* ゴミ箱ホバー時の挙動 */
+        .trash-bin:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 12px 20px rgba(0,0,0,0.25);
+        }
+
+        /* 正しいゴミ箱ハイライト */
+        .trash-bin.highlight {
+            transform: translateY(-12px) scale(1.06);
+            box-shadow: 0 0 30px #fffbb8, 0 15px 25px rgba(0,0,0,0.3);
+            border-color: #fffb8f !important;
+        }
+
+        /* ゴミ箱跳ねるアニメーション */
+        .trash-bin.bounce {
+            animation: binBounce 0.4s ease-out;
+        }
+
+        @keyframes binBounce {
+            0%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-25px) scaleY(1.1) scaleX(0.95); }
+            60% { transform: translateY(5px) scaleY(0.95) scaleX(1.05); }
+            80% { transform: translateY(-5px) scaleY(1.02); }
+        }
+
+        /* ゴミ箱各タイプの色 */
+        .bin-burnable {
+            background: linear-gradient(to bottom, #ff7675, #d63031);
+            border-color: #b33939;
+        }
+        .bin-unburnable {
+            background: linear-gradient(to bottom, #74b9ff, #0984e3);
+            border-color: #0652dd;
+        }
+        .bin-can-bottle {
+            background: linear-gradient(to bottom, #55efc4, #00b894);
+            border-color: #009432;
+        }
+        .bin-petbottle {
+            background: linear-gradient(to bottom, #81ecec, #00cec9);
+            border-color: #00a8ff;
+        }
+
+        /* ゴミ箱のフタ・ラベル */
+        .bin-lid {
+            position: absolute;
+            top: -12px;
+            width: 105%;
+            height: 24px;
+            border-radius: 12px;
+            background: inherit;
+            border: 4px solid rgba(0,0,0,0.15);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+        }
+        
+        .bin-icon {
+            font-size: 64px;
+            margin-bottom: auto;
+            margin-top: 15px;
+            filter: drop-shadow(0 3px 5px rgba(0,0,0,0.2));
+        }
+
+        .bin-label {
+            font-size: 20px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 4px 16px;
+            border-radius: 12px;
+            text-align: center;
+            width: 100%;
+            letter-spacing: 1px;
+        }
+
+        /* --- 終了（結果）画面 --- */
+        #result-screen {
+            background: linear-gradient(135deg, #a29bfe 0%, #6c5ce7 100%);
+            color: white;
+            text-align: center;
+            display: none;
+        }
+
+        #result-screen.active {
+            display: flex;
+        }
+
+        .result-title {
+            font-size: 56px;
+            font-weight: 900;
+            text-shadow: 0 4px 0 #3b3b98, 0 10px 20px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        .result-board {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.25);
+            padding: 30px 50px;
+            border-radius: 24px;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+            width: 500px;
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 22px;
+            margin-bottom: 15px;
+            border-bottom: 1px dashed rgba(255,255,255,0.2);
+            padding-bottom: 8px;
+        }
+
+        .result-row:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+            font-size: 32px;
+            font-weight: 900;
+            color: #ffd32a;
+        }
+
+        .evaluation-msg {
+            font-size: 28px;
+            font-weight: bold;
+            color: #fffbb8;
+            margin-bottom: 40px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            animation: pulse 1s infinite alternate;
+        }
+
+        .retry-btn {
+            padding: 18px 50px;
+            font-size: 28px;
+            font-weight: 900;
+            background-color: #10ac84;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #0b8061, 0 10px 20px rgba(0,0,0,0.25);
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .retry-btn:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 8px 0 #0b8061, 0 15px 25px rgba(0,0,0,0.25);
+        }
+
+        .retry-btn:active {
+            transform: translateY(4px) scale(0.98);
+            box-shadow: 0 2px 0 #0b8061, 0 5px 12px rgba(0,0,0,0.25);
+        }
+
+        /* --- エフェクト & フィードバック演出 --- */
+        /* 正解 / 不正解のエフェクト */
+        .floating-effect {
+            position: absolute;
+            font-size: 72px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 80;
+            animation: effectFloatUp 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .effect-correct {
+            color: #2ed573;
+        }
+
+        .effect-incorrect {
+            color: #ff4757;
+        }
+
+        @keyframes effectFloatUp {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            30% { transform: translate(-50%, -80%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -150%) scale(1); opacity: 0; }
+        }
+
+        /* スコア加算エフェクト */
+        .score-effect {
+            position: absolute;
+            font-size: 32px;
+            font-weight: 900;
+            color: #ffd32a;
+            pointer-events: none;
+            z-index: 81;
+            animation: scoreFloatUp 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3), 1px 1px 0 #000, -1px -1px 0 #000;
+        }
+
+        @keyframes scoreFloatUp {
+            0% { transform: translate(-50%, -100%) scale(0.8); opacity: 0; }
+            40% { transform: translate(-50%, -140%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -200%) scale(1); opacity: 0; }
+        }
+
+        /* 画面の赤フラッシュ */
+        .flash-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 0, 0, 0.4);
+            pointer-events: none;
+            z-index: 90;
+            opacity: 0;
+        }
+
+        .flash-overlay.active {
+            animation: flashRed 0.3s ease-out;
+        }
+
+        @keyframes flashRed {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        /* スピードアップテロップ */
+        .speed-up-text {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            font-size: 64px;
+            font-weight: 900;
+            color: #ff9f43;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.4), 2px 2px 0 #fff, -2px -2px 0 #fff;
+            pointer-events: none;
+            z-index: 85;
+            opacity: 0;
+            animation: speedUpTextAnim 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes speedUpTextAnim {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            20% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+            80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- 背景デコレーション -->
+        <div class="town-silhouette"></div>
+        <div class="bottom-bg"></div>
+
+        <!-- 画面の赤フラッシュ用 -->
+        <div id="flash" class="flash-overlay"></div>
+
+        <!-- 1. 開始画面 -->
+        <div id="start-screen" class="screen active">
+            <h1 class="game-title">ゴミ分別チャレンジ！</h1>
+            <div class="rule-box">
+                <h3>あそびかた</h3>
+                <p>
+                    うえからでてくるゴミを、したのただしいゴミばこへドラッグ＆ドロップしてね！<br>
+                    ただしく分別できるとスコアアップ！れんぞくでせいかいするとコンボボーナスがもらえるよ。<br>
+                    まちがえるとスコアがへっちゃうから気をつけてね！
+                </p>
+            </div>
+            
+            <div class="difficulty-container">
+                <button type="button" class="diff-btn easy selected" onclick="selectDifficulty('easy')">かんたん</button>
+                <button type="button" class="diff-btn normal" onclick="selectDifficulty('normal')">ふつう</button>
+                <button type="button" class="diff-btn hard" onclick="selectDifficulty('hard')">むずかしい</button>
+            </div>
+
+            <button type="button" class="start-btn" onclick="startGame()">スタート！</button>
+        </div>
+
+        <!-- 2. ゲーム中画面 -->
+        <div id="game-screen" class="screen">
+            <div class="game-header">
+                <div class="game-title-small">ゴミ分別チャレンジ！</div>
+                <div class="header-info">
+                    <div class="combo-counter" id="combo-display">0 コンボ！</div>
+                    <div class="info-label">のこり: <span id="timer-display">30</span> 秒</div>
+                    <div class="info-label">スコア: <span id="score-display">0</span> 点</div>
+                </div>
+            </div>
+
+            <!-- ゴミアイテムが生成されるエリア -->
+            <div id="trash-area"></div>
+
+            <!-- ゴミ箱エリア -->
+            <div id="bins-area">
+                <div class="trash-bin bin-burnable" data-bin-type="burnable">
+                    <div class="bin-lid"></div>
+                    <div class="bin-icon">🔥</div>
+                    <div class="bin-label">もえるゴミ</div>
+                </div>
+                <div class="trash-bin bin-unburnable" data-bin-type="unburnable">
+                    <div class="bin-lid"></div>
+                    <div class="bin-icon">🔨</div>
+                    <div class="bin-label">もえないゴミ</div>
+                </div>
+                <div class="trash-bin bin-can-bottle" data-bin-type="can-bottle">
+                    <div class="bin-lid"></div>
+                    <div class="bin-icon">♻️</div>
+                    <div class="bin-label">かん・びん</div>
+                </div>
+                <div class="trash-bin bin-petbottle" data-bin-type="petbottle">
+                    <div class="bin-lid"></div>
+                    <div class="bin-icon">🍼</div>
+                    <div class="bin-label">ペットボトル</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. ゲーム終了（結果）画面 -->
+        <div id="result-screen" class="screen">
+            <h2 class="result-title">ゲームセット！</h2>
+            
+            <div class="result-board">
+                <div class="result-row">
+                    <span>せいかいした数:</span>
+                    <span id="result-correct">0 回</span>
+                </div>
+                <div class="result-row">
+                    <span>まちがえた数:</span>
+                    <span id="result-incorrect">0 回</span>
+                </div>
+                <div class="result-row" id="time-bonus-row">
+                    <span>のこり時間ボーナス:</span>
+                    <span id="result-time-bonus">0 点</span>
+                </div>
+                <div class="result-row">
+                    <span>そうごうスコア:</span>
+                    <span id="result-final-score">0 点</span>
+                </div>
+            </div>
+
+            <div class="evaluation-msg" id="eval-message">ゴミ分別マスター！</div>
+
+            <button type="button" class="retry-btn" onclick="retryGame()">もう一度あそぶ</button>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. 音声合成 (Web Audio API)
+           ========================================================================== */
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // 正解音 (ピコーン！: C5 -> E5 アルペジオ)
+        function playCorrectSound() {
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                
+                // 1音目 (C5: 523.25Hz)
+                const osc1 = audioCtx.createOscillator();
+                const gain1 = audioCtx.createGain();
+                osc1.type = 'triangle';
+                osc1.frequency.setValueAtTime(523.25, now);
+                gain1.gain.setValueAtTime(0.15, now);
+                gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                
+                osc1.connect(gain1);
+                gain1.connect(audioCtx.destination);
+                osc1.start(now);
+                osc1.stop(now + 0.1);
+                
+                // 2音目 (E5: 659.25Hz)
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(659.25, now + 0.08);
+                gain2.gain.setValueAtTime(0.15, now + 0.08);
+                gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.start(now + 0.08);
+                osc2.stop(now + 0.25);
+            } catch(e) {
+                console.warn("AudioContext error: ", e);
+            }
+        }
+
+        // 不正解音 (ブブー: 低い矩形波のスライド)
+        function playIncorrectSound() {
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                const filter = audioCtx.createBiquadFilter();
+                
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.linearRampToValueAtTime(100, now + 0.25);
+                
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(800, now);
+                
+                osc.connect(gain);
+                gain.connect(filter);
+                filter.connect(audioCtx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } catch(e) {
+                console.warn("AudioContext error: ", e);
+            }
+        }
+
+        /* ==========================================================================
+           2. データ定義 & ゲームパラメータ
+           ========================================================================== */
+        // ゴミデータ定義
+        const TRASH_DATA = [
+            { name: 'りんごの芯', emoji: '🍎', bin: 'burnable', difficulty: 'easy' },
+            { name: '新聞紙', emoji: '📰', bin: 'burnable', difficulty: 'easy' },
+            { name: 'バナナの皮', emoji: '🍌', bin: 'burnable', difficulty: 'easy' },
+            { name: '空き缶', emoji: '🥤', bin: 'can-bottle', difficulty: 'easy' },
+            { name: 'ペットボトル', emoji: '🍶', bin: 'petbottle', difficulty: 'easy' },
+            { name: 'ガラス瓶', emoji: '🍾', bin: 'can-bottle', difficulty: 'normal' },
+            { name: '電池', emoji: '🔋', bin: 'unburnable', difficulty: 'normal' },
+            { name: '傘', emoji: '☂️', bin: 'unburnable', difficulty: 'normal' },
+            { name: '割り箸', emoji: '🥢', bin: 'burnable', difficulty: 'normal' },
+            { name: 'スプレー缶', emoji: '💨', bin: 'unburnable', difficulty: 'hard' },
+            { name: 'プラスチックトレー', emoji: '🟫', bin: 'unburnable', difficulty: 'hard' },
+            { name: '蛍光灯', emoji: '💡', bin: 'unburnable', difficulty: 'hard' }
+        ];
+
+        // 状態変数
+        let currentDifficulty = 'easy';
+        let isGameRunning = false;
+        let score = 0;
+        let countCorrect = 0;
+        let countIncorrect = 0;
+        let combo = 0;
+        
+        let startTime = 0;
+        let limitTimeMs = 30000; // 30秒固定
+        let gameTimeElapsed = 0;
+        let animationFrameId = null;
+
+        // スパイク用設定 (難易度毎の仕様)
+        const difficultyConfig = {
+            easy: { maxItems: 1, spawnIntervalInitial: 2000, spawnIntervalAccelerated: 1500 },
+            normal: { maxItems: 2, spawnIntervalInitial: 2000, spawnIntervalAccelerated: 1000 },
+            hard: { maxItems: 3, spawnIntervalInitial: 1500, spawnIntervalAccelerated: 750 }
+        };
+
+        let lastSpawnTime = 0;
+        let speedBoostTriggered = false;
+
+        /* ==========================================================================
+           3. 難易度選択 & 画面制御
+           ========================================================================== */
+        function selectDifficulty(diff) {
+            currentDifficulty = diff;
+            
+            // ボタンの選択クラス切り替え
+            const buttons = document.querySelectorAll('.diff-btn');
+            buttons.forEach(btn => {
+                btn.classList.remove('selected');
+                if (btn.classList.contains(diff)) {
+                    btn.classList.add('selected');
+                }
+            });
+        }
+
+        function showScreen(screenId) {
+            const screens = document.querySelectorAll('.screen');
+            screens.forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        /* ==========================================================================
+           4. ゲームループ & タイマー制御 (マシンスペックに依存しない時間制御)
+           ========================================================================== */
+        function startGame() {
+            // 音声コンテキストの初期化
+            initAudio();
+
+            // 初期化
+            score = 0;
+            countCorrect = 0;
+            countIncorrect = 0;
+            combo = 0;
+            isGameRunning = true;
+            speedBoostTriggered = false;
+            
+            // 表示更新
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('timer-display').textContent = Math.ceil(limitTimeMs / 1000);
+            document.getElementById('combo-display').style.display = 'none';
+
+            // エリアクリア
+            document.getElementById('trash-area').innerHTML = '';
+
+            showScreen('game-screen');
+
+            // 時間計測開始
+            startTime = performance.now();
+            lastSpawnTime = startTime;
+            
+            // 最初のゴミを即時スポーン
+            spawnTrash();
+
+            // ゲームループ開始
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameLoop(now) {
+            if (!isGameRunning) return;
+
+            // 経過時間計算 (ミリ秒)
+            gameTimeElapsed = now - startTime;
+            const timeLeftMs = Math.max(0, limitTimeMs - gameTimeElapsed);
+            
+            // タイマー表示更新
+            document.getElementById('timer-display').textContent = Math.ceil(timeLeftMs / 1000);
+
+            // 20秒経過で出現速度が加速する
+            let currentSpawnInterval = difficultyConfig[currentDifficulty].spawnIntervalInitial;
+            if (gameTimeElapsed >= 20000) {
+                currentSpawnInterval = difficultyConfig[currentDifficulty].spawnIntervalAccelerated;
+                if (!speedBoostTriggered) {
+                    triggerSpeedUpEffect();
+                    speedBoostTriggered = true;
+                }
+            }
+
+            // ゴミアイテムの自動補充
+            const currentTrashCount = document.querySelectorAll('.trash-item:not(.returning)').length;
+            const maxItems = difficultyConfig[currentDifficulty].maxItems;
+            if (currentTrashCount < maxItems && (now - lastSpawnTime >= currentSpawnInterval)) {
+                spawnTrash();
+                lastSpawnTime = now;
+            }
+
+            // タイムアップ判定
+            if (timeLeftMs <= 0) {
+                endGame();
+            } else {
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function triggerSpeedUpEffect() {
+            const container = document.getElementById('game-container');
+            const text = document.createElement('div');
+            text.className = 'speed-up-text';
+            text.textContent = 'スピードアップ！';
+            container.appendChild(text);
+
+            text.addEventListener('animationend', () => {
+                text.remove();
+            });
+        }
+
+        function endGame() {
+            isGameRunning = false;
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+
+            // 残り時間ボーナスの計算 (秒×1点)
+            const remainingSec = Math.max(0, Math.floor((limitTimeMs - gameTimeElapsed) / 1000));
+            const timeBonus = remainingSec * 1;
+            const finalScore = score + timeBonus;
+
+            // 結果画面の反映
+            document.getElementById('result-correct').textContent = `${countCorrect} 回`;
+            document.getElementById('result-incorrect').textContent = `${countIncorrect} 回`;
+            document.getElementById('result-time-bonus').textContent = `${timeBonus} 点`;
+            document.getElementById('result-final-score').textContent = `${finalScore} 点`;
+
+            // 評価メッセージの切り替え
+            let evalMsg = 'がんばったね！';
+            if (finalScore >= 150) {
+                evalMsg = '🏆 分別スーパーレジェンド！';
+            } else if (finalScore >= 100) {
+                evalMsg = '✨ ゴミ分別マスター！';
+            } else if (finalScore >= 50) {
+                evalMsg = '👍 ゴミ分別名人！';
+            }
+
+            document.getElementById('eval-message').textContent = evalMsg;
+            showScreen('result-screen');
+        }
+
+        function retryGame() {
+            showScreen('start-screen');
+        }
+
+        /* ==========================================================================
+           5. ゴミスポーン (アイテム生成)
+           ========================================================================== */
+        function spawnTrash() {
+            // 難易度フィルタリング
+            let candidates = [];
+            if (currentDifficulty === 'easy') {
+                candidates = TRASH_DATA.filter(t => t.difficulty === 'easy');
+            } else if (currentDifficulty === 'normal') {
+                candidates = TRASH_DATA.filter(t => t.difficulty === 'easy' || t.difficulty === 'normal');
+            } else {
+                candidates = TRASH_DATA;
+            }
+
+            // ランダムにゴミを選択
+            const trashSpec = candidates[Math.floor(Math.random() * candidates.length)];
+
+            // ゴミ要素生成
+            const item = document.createElement('div');
+            item.className = 'trash-item';
+            item.textContent = trashSpec.emoji;
+            item.dataset.bin = trashSpec.bin;
+            item.dataset.name = trashSpec.name;
+
+            // 配置位置の決定 (他のゴミと完全に被らないように調整)
+            const trashArea = document.getElementById('trash-area');
+            const areaWidth = trashArea.clientWidth - 90; // アイテムサイズ＋余白
+            const areaHeight = trashArea.clientHeight - 90;
+            
+            // なるべく均等にばらけるように
+            const x = Math.random() * areaWidth + 10;
+            const y = Math.random() * areaHeight + 10;
+            
+            item.style.left = `${x}px`;
+            item.style.top = `${y}px`;
+
+            // イベント追加
+            item.addEventListener('mousedown', dragStart);
+
+            trashArea.appendChild(item);
+        }
+
+        /* ==========================================================================
+           6. ドラッグ＆ドロップ実装 (時間ベース、マシンスペックフリー)
+           ========================================================================== */
+        let dragItem = null;
+        let startX = 0;
+        let startY = 0;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        function dragStart(e) {
+            if (!isGameRunning) return;
+            
+            dragItem = this;
+            dragItem.classList.remove('returning');
+            dragItem.classList.add('dragging');
+            
+            // ドラッグ開始時の座標記録
+            startX = parseFloat(dragItem.style.left);
+            startY = parseFloat(dragItem.style.top);
+            
+            // マウス位置と要素の左上のオフセット値
+            const rect = dragItem.getBoundingClientRect();
+            offsetX = e.clientX - rect.left;
+            offsetY = e.clientY - rect.top;
+
+            // イベントリスナーをdocumentに設定
+            document.addEventListener('mousemove', dragMove);
+            document.addEventListener('mouseup', dragEnd);
+        }
+
+        function dragMove(e) {
+            if (!dragItem) return;
+
+            // ゲームコンテナ基準の座標に補正する
+            const container = document.getElementById('game-container');
+            const containerRect = container.getBoundingClientRect();
+            
+            // コンテナ内の相対位置を計算
+            let newX = e.clientX - containerRect.left - offsetX;
+            let newY = e.clientY - containerRect.top - offsetY;
+
+            // 画面外に出ていかないように制限
+            newX = Math.max(0, Math.min(container.clientWidth - dragItem.offsetWidth, newX));
+            newY = Math.max(0, Math.min(container.clientHeight - dragItem.offsetHeight, newY));
+
+            dragItem.style.left = `${newX}px`;
+            dragItem.style.top = `${newY}px`;
+
+            // elementFromPointにより一番手前にある要素(ゴミ箱)を検出する
+            // ドラッグ中のアイテム自身には `pointer-events: none` が付与されているため貫通する
+            const hoverElem = document.elementFromPoint(e.clientX, e.clientY);
+            const bin = hoverElem ? hoverElem.closest('.trash-bin') : null;
+
+            // ハイライト制御
+            const allBins = document.querySelectorAll('.trash-bin');
+            allBins.forEach(b => b.classList.remove('highlight'));
+            if (bin) {
+                bin.classList.add('highlight');
+            }
+        }
+
+        function dragEnd(e) {
+            if (!dragItem) return;
+
+            // イベントリスナー解除
+            document.removeEventListener('mousemove', dragMove);
+            document.removeEventListener('mouseup', dragEnd);
+
+            const hoverElem = document.elementFromPoint(e.clientX, e.clientY);
+            const bin = hoverElem ? hoverElem.closest('.trash-bin') : null;
+
+            // ハイライトを全て解除
+            const allBins = document.querySelectorAll('.trash-bin');
+            allBins.forEach(b => b.classList.remove('highlight'));
+
+            if (bin) {
+                const targetBinType = bin.dataset.binType;
+                const correctBinType = dragItem.dataset.bin;
+
+                if (targetBinType === correctBinType) {
+                    // --- 正解時 ---
+                    playCorrectSound();
+                    countCorrect++;
+
+                    // コンボカウント
+                    combo++;
+                    let currentScoreGain = 10;
+                    if (combo >= 3) {
+                        currentScoreGain += 5; // コンボボーナス
+                        showComboDisplay();
+                    }
+
+                    score += currentScoreGain;
+                    document.getElementById('score-display').textContent = score;
+
+                    // ゴミ箱のバウンスアニメーション
+                    bin.classList.remove('bounce');
+                    void bin.offsetWidth; // リフローを発生させアニメーションをリセット
+                    bin.classList.add('bounce');
+
+                    // フィードバック演出 (○エフェクト、スコアエフェクト)
+                    createFloatingEffect('○', 'effect-correct', e.clientX, e.clientY);
+                    createScoreEffect(`+${currentScoreGain}`, e.clientX, e.clientY);
+
+                    // ゴミアイテムの消滅 (フェード縮小アニメーション後にDOM削除)
+                    const tempItem = dragItem;
+                    tempItem.style.pointerEvents = 'none';
+                    tempItem.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+                    tempItem.style.transform = 'scale(0)';
+                    tempItem.style.opacity = '0';
+                    setTimeout(() => {
+                        tempItem.remove();
+                    }, 200);
+
+                } else {
+                    // --- 不正解時（間違ったゴミ箱） ---
+                    playIncorrectSound();
+                    countIncorrect++;
+                    combo = 0; // コンボ途切れる
+                    hideComboDisplay();
+
+                    score = Math.max(0, score - 3);
+                    document.getElementById('score-display').textContent = score;
+
+                    // 画面赤フラッシュ
+                    const flash = document.getElementById('flash');
+                    flash.classList.remove('active');
+                    void flash.offsetWidth;
+                    flash.classList.add('active');
+                    flash.addEventListener('animationend', () => {
+                        flash.classList.remove('active');
+                    }, { once: true });
+
+                    // フィードバック演出 (×エフェクト)
+                    createFloatingEffect('×', 'effect-incorrect', e.clientX, e.clientY);
+
+                    // 元の位置に戻す (CSS Transition)
+                    returnItemToStart(dragItem, startX, startY);
+                }
+            } else {
+                // --- ゴミ箱以外の場所にドロップされた場合 ---
+                // スコアペナルティなし、元の位置へ戻すだけ
+                returnItemToStart(dragItem, startX, startY);
+            }
+
+            dragItem.classList.remove('dragging');
+            dragItem = null;
+        }
+
+        // ゴミ箱以外、または不正解の際に元の位置に戻る処理
+        function returnItemToStart(item, x, y) {
+            item.classList.add('returning');
+            item.style.left = `${x}px`;
+            item.style.top = `${y}px`;
+
+            item.addEventListener('transitionend', function handler() {
+                item.classList.remove('returning');
+                item.removeEventListener('transitionend', handler);
+            });
+        }
+
+        /* ==========================================================================
+           7. エフェクト生成ヘルパー
+           ========================================================================== */
+        // ○×エフェクト
+        function createFloatingEffect(text, className, clientX, clientY) {
+            const container = document.getElementById('game-container');
+            const rect = container.getBoundingClientRect();
+
+            const elem = document.createElement('div');
+            elem.className = `floating-effect ${className}`;
+            elem.textContent = text;
+            
+            // コンテナ相対位置に補正
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            elem.style.left = `${x}px`;
+            elem.style.top = `${y}px`;
+
+            container.appendChild(elem);
+
+            elem.addEventListener('animationend', () => {
+                elem.remove();
+            });
+        }
+
+        // スコア増分エフェクト
+        function createScoreEffect(text, clientX, clientY) {
+            const container = document.getElementById('game-container');
+            const rect = container.getBoundingClientRect();
+
+            const elem = document.createElement('div');
+            elem.className = 'score-effect';
+            elem.textContent = text;
+            
+            // コンテナ相対位置に補正
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            elem.style.left = `${x}px`;
+            elem.style.top = `${y}px`;
+
+            container.appendChild(elem);
+
+            elem.addEventListener('animationend', () => {
+                elem.remove();
+            });
+        }
+
+        // コンボ表示の制御
+        function showComboDisplay() {
+            const comboDisp = document.getElementById('combo-display');
+            comboDisp.textContent = `${combo} コンボ！`;
+            comboDisp.style.display = 'block';
+        }
+
+        function hideComboDisplay() {
+            const comboDisp = document.getElementById('combo-display');
+            comboDisp.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
